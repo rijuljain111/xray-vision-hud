@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>X-Ray Vision HUD — Real-Time Face &amp; Hand Tracking</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="stage" id="stage">
+    <video id="webcam" autoplay playsinline muted hidden></video>
+    <canvas id="outputCanvas"></canvas>
+
+    <!-- Minimal Corner Telemetry HUD -->
+    <div class="hud-overlay" id="hudOverlay">
+      <span class="corner tl"></span>
+      <span class="corner tr"></span>
+      <span class="corner bl"></span>
+      <span class="corner br"></span>
+
+      <div class="hud-tl">
+        <div class="hud-brand">XRAY_VISION_HUD</div>
+        <div class="hud-sub" id="modelStatus">MODEL: STANDBY</div>
+        <div class="hud-sub" id="statsLine">FPS: -- · FACE: 0 · HAND: 0</div>
+      </div>
+
+      <div class="hud-tr" id="poseBox">
+        <div class="hud-sub">HEAD POSE</div>
+        <div class="hud-sub" id="pitchLine">PITCH: 0.0°</div>
+        <div class="hud-sub" id="rollLine">ROLL: 0.0°</div>
+        <div class="hud-sub" id="yawLine">YAW: 0.0°</div>
+      </div>
+    </div>
+
+    <!-- Start / Permission Overlay -->
+    <div class="start-overlay" id="startOverlay">
+      <div class="start-card">
+        <div class="eyebrow">LIGHTWEIGHT AR · ~12 MB PRETRAINED</div>
+        <h1>X-Ray Vision HUD</h1>
+        <p>
+          Real-time face mesh, head pose, and skeletal hand X-ray overlay running
+          <strong>100% in your browser</strong> with MediaPipe—no training, no dataset downloads, no API keys.
+        </p>
+        <div class="start-actions">
+          <button class="btn-solid" id="startWebcamBtn" type="button">Start Webcam</button>
+          <button class="btn-outline" id="uploadMediaBtn" type="button">Upload Photo / Video</button>
+        </div>
+        <input type="file" id="mediaInput" accept="image/*,video/*" hidden />
+        <span class="start-note" id="startNote">First launch loads ~12 MB MediaPipe Face &amp; Hand models (cached by browser).</span>
+      </div>
+    </div>
+
+    <!-- Floating Bottom Control Bar -->
+    <nav class="toolbar" id="toolbar" aria-label="X-Ray HUD Controls">
+      <button class="tool-btn active" data-toggle="xray" type="button">Xray</button>
+      <button class="tool-btn active" data-toggle="smoke" type="button">Smoke</button>
+      <button class="tool-btn active" data-toggle="face" type="button">Face</button>
+      <button class="tool-btn active" data-toggle="mesh" type="button">Mesh</button>
+      <button class="tool-btn active" data-toggle="box" type="button">Box</button>
+      <button class="tool-btn active" data-toggle="hands" type="button">Hands</button>
+      <button class="tool-btn active" data-toggle="bones" type="button">Bones</button>
+      <button class="tool-btn active" data-toggle="pose" type="button">Pitch/Roll</button>
+      <button class="tool-btn active" data-toggle="stats" type="button">Stats</button>
+      <button class="tool-btn active" data-toggle="hud" type="button">HUD</button>
+      <button class="tool-btn active" data-toggle="flip" type="button">Flip</button>
+      <span class="divider"></span>
+      <button class="tool-btn action" id="allOnBtn" type="button">ALL</button>
+      <button class="tool-btn action" id="clearBtn" type="button">Clear</button>
+      <button class="tool-btn action" id="switchSourceBtn" type="button">Media</button>
+      <span class="divider"></span>
+      <button class="tool-btn rec-btn" id="recBtn" type="button">
+        <span class="rec-dot"></span>
+        <span id="recLabel">REC</span>
+      </button>
+      <button class="tool-btn action" id="hideUiBtn" type="button" title="Hide UI (H)">Hide</button>
+    </nav>
+
+    <div class="toast hidden" id="toast">UI hidden — press <kbd>H</kbd> or <kbd>Esc</kbd> to restore toolbar</div>
+  </div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>
