@@ -1,9 +1,10 @@
 # X-Ray Vision HUD
 
-Real-time webcam AR face mesh, head pose, and skeletal hand X-ray overlay running **100% in the browser** using Google MediaPipe (`FaceLandmarker` & `HandLandmarker`). No training, no dataset downloads, and no API keys required.
+[![Live App](https://img.shields.io/badge/Live%20Demo-xray--vision--hud.vercel.app-f472b6?style=for-the-badge&logo=vercel&logoColor=white)](https://xray-vision-hud.vercel.app)
 
-## Live Demo
-- **Vercel:** [https://xray-vision-hud.vercel.app](https://xray-vision-hud.vercel.app)
+> **Live App:** [https://xray-vision-hud.vercel.app](https://xray-vision-hud.vercel.app)
+
+Real-time webcam AR face mesh, head pose, and skeletal hand X-ray overlay running **100% in the browser** using Google MediaPipe (`FaceLandmarker` & `HandLandmarker`). No training, no dataset downloads, and no API keys required.
 
 ## Features
 - **Live Webcam or Media Upload:** Works directly with your webcam, or upload any photo/video.
@@ -20,3 +21,8 @@ Real-time webcam AR face mesh, head pose, and skeletal hand X-ray overlay runnin
 - Pure static frontend (`index.html`, `style.css`, `script.js`).
 - Loads pretrained MediaPipe Face & Hand models (~12 MB total, cached by the browser after first launch) via `@mediapipe/tasks-vision`.
 - Everything runs locally on your device—no video or image data ever leaves your browser.
+
+---
+
+## Author
+Built for **Rijul Jain** · [Portfolio](https://rijul-jain.vercel.app)
