@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>X-Ray Vision HUD 3D — Anatomical Skull &amp; Hand Tracking</title>
+  <title>X-Ray Vision HUD 3D — Full Skeleton &amp; Frame Scanner</title>
   <link rel="stylesheet" href="style.css" />
   <script type="importmap">
     {
@@ -17,11 +17,11 @@
 <body>
   <div class="stage" id="stage">
     <video id="webcam" autoplay playsinline muted hidden></video>
-    <!-- Layer 1: Webcam / X-ray graded background + smoke -->
+    <!-- Layer 1: Webcam + clipped X-ray window + smoke -->
     <canvas id="bgCanvas"></canvas>
-    <!-- Layer 2: Three.js WebGL 3D Skull & Anatomical Hand Bones -->
+    <!-- Layer 2: Three.js WebGL 3D Skull, Spine, Ribcage, Shoulders, Arms & Hand Bones -->
     <canvas id="glCanvas"></canvas>
-    <!-- Layer 3: Crisp 2D HUD, Face Axis & Corner Boxes -->
+    <!-- Layer 3: Crisp 2D HUD, Frame Scanner Brackets & Telemetry -->
     <canvas id="hudCanvas"></canvas>
 
     <!-- Corner Telemetry Text Overlay -->
@@ -35,7 +35,8 @@
         <div class="hud-brand">XRAY_VISION_HUD · 3D</div>
         <div class="hud-sub" id="modelStatus">MODEL: STANDBY</div>
         <div class="hud-sub" id="skullStatus">SKULL: LOADING…</div>
-        <div class="hud-sub" id="statsLine">FPS: -- · FACE: 0 · HAND: 0</div>
+        <div class="hud-sub" id="statsLine">FPS: -- · FACE: 0 · HAND: 0 · POSE: 0</div>
+        <div class="hud-sub frame-status" id="frameStatus">FRAME: AUTO (SHOW 2 HANDS)</div>
       </div>
 
       <div class="hud-tr" id="poseBox">
@@ -46,25 +47,29 @@
       </div>
     </div>
 
+    <!-- Subtle Gesture Hint Pill -->
+    <div class="gesture-hint hidden" id="gestureHint">
+      Frame Mode ON — hold <strong>both thumbs &amp; index fingers</strong> up to open the X-ray window
+    </div>
+
     <!-- Start Overlay -->
     <div class="start-overlay" id="startOverlay">
       <div class="start-card">
-        <div class="eyebrow">THREE.JS 3D · MEDIAPIPE · ~25 MB TOTAL</div>
+        <div class="eyebrow">FULL SKELETON · FINGER-FRAME X-RAY</div>
         <h1>X-Ray Vision HUD 3D</h1>
         <p>
-          Real-time <strong>3D anatomical X-ray skull</strong> &amp; sculpted <strong>skeletal hand bones</strong>
-          with Fresnel glow shaders, locked to your face and hands in real time.
-          No training, no dataset downloads, no API keys.
+          Full real-time <strong>3D skull, spine, ribcage, clavicles, arms &amp; hand bones</strong>.
+          Bring <strong>both thumbs &amp; index fingers</strong> together to frame a live X-ray scanner box—only inside the box is your skeleton revealed.
         </p>
         <div class="start-actions">
           <button class="btn-solid" id="startWebcamBtn" type="button">Start Webcam</button>
           <button class="btn-outline" id="uploadMediaBtn" type="button">Upload Photo / Video</button>
         </div>
         <div class="preview-skull-row">
-          <button class="btn-link" id="preview3dBtn" type="button">Preview 3D Skull Only (No Camera)</button>
+          <button class="btn-link" id="preview3dBtn" type="button">Preview Full 3D Skeleton (No Camera)</button>
         </div>
         <input type="file" id="mediaInput" accept="image/*,video/*" hidden />
-        <span class="start-note" id="startNote">Loads MediaPipe (~12 MB) + 3D skull mesh (13 MB) — cached by browser.</span>
+        <span class="start-note" id="startNote">Loads MediaPipe Face, Hand &amp; Pose (~17 MB) + 3D skull (13 MB) — cached by browser.</span>
       </div>
     </div>
 
@@ -86,9 +91,16 @@
       <label class="tune-group">
         <div class="tune-label">
           <span>Glow Intensity</span>
-          <strong id="glowVal">1.35</strong>
+          <strong id="glowVal">1.55</strong>
         </div>
-        <input type="range" id="glowSlider" min="0.5" max="2.5" step="0.05" value="1.35" />
+        <input type="range" id="glowSlider" min="0.6" max="2.6" step="0.05" value="1.55" />
+      </label>
+      <label class="tune-group">
+        <div class="tune-label">
+          <span>Bone Thickness</span>
+          <strong id="boneScaleVal">1.25x</strong>
+        </div>
+        <input type="range" id="boneScaleSlider" min="0.7" max="2.2" step="0.05" value="1.25" />
       </label>
       <label class="tune-group">
         <div class="tune-label">
@@ -108,14 +120,15 @@
 
     <!-- Floating Bottom Control Bar -->
     <nav class="toolbar" id="toolbar" aria-label="X-Ray HUD Controls">
+      <button class="tool-btn" data-toggle="frame" type="button" title="Only show skeleton inside 2-hand finger box (F)">Frame</button>
       <button class="tool-btn active" data-toggle="xray" type="button">Xray</button>
       <button class="tool-btn active" data-toggle="smoke" type="button">Smoke</button>
       <button class="tool-btn active" data-toggle="skull" type="button">Skull</button>
+      <button class="tool-btn active" data-toggle="body" type="button">Torso/Arms</button>
+      <button class="tool-btn active" data-toggle="hands" type="button">Hands</button>
       <button class="tool-btn active" data-toggle="mesh" type="button">Mesh</button>
       <button class="tool-btn active" data-toggle="face" type="button">Face</button>
       <button class="tool-btn active" data-toggle="box" type="button">Box</button>
-      <button class="tool-btn active" data-toggle="hands" type="button">Hands</button>
-      <button class="tool-btn active" data-toggle="bones" type="button">Bones</button>
       <button class="tool-btn active" data-toggle="pose" type="button">Pitch/Roll</button>
       <button class="tool-btn active" data-toggle="stats" type="button">Stats</button>
       <button class="tool-btn active" data-toggle="hud" type="button">HUD</button>

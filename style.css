@@ -51,7 +51,8 @@ body.ui-hidden .stage {
 }
 
 body.ui-hidden .toolbar,
-body.ui-hidden .tune-drawer {
+body.ui-hidden .tune-drawer,
+body.ui-hidden .gesture-hint {
   opacity: 0;
   pointer-events: none;
 }
@@ -100,6 +101,28 @@ body.ui-hidden .tune-drawer {
   color: rgba(255, 255, 255, 0.72);
 }
 
+.frame-status {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.gesture-hint {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(12, 12, 16, 0.85);
+  border: 1px solid rgba(244, 114, 182, 0.5);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+  z-index: 25;
+  transition: opacity 0.25s ease;
+}
+
 /* Start Overlay */
 .start-overlay {
   position: fixed;
@@ -113,7 +136,7 @@ body.ui-hidden .tune-drawer {
 }
 
 .start-card {
-  max-width: 470px;
+  max-width: 480px;
   width: 100%;
   text-align: center;
   padding: 34px 28px;
@@ -207,7 +230,7 @@ body.ui-hidden .tune-drawer {
   position: fixed;
   bottom: 70px;
   right: 22px;
-  width: 264px;
+  width: 268px;
   padding: 14px;
   border-radius: 14px;
   background: var(--glass);
