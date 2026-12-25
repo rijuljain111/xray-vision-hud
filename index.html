@@ -3,15 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>X-Ray Vision HUD — Real-Time Face &amp; Hand Tracking</title>
+  <title>X-Ray Vision HUD 3D — Anatomical Skull &amp; Hand Tracking</title>
   <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <div class="stage" id="stage">
     <video id="webcam" autoplay playsinline muted hidden></video>
-    <canvas id="outputCanvas"></canvas>
+    <!-- Layer 1: Webcam / X-ray graded background + smoke -->
+    <canvas id="bgCanvas"></canvas>
+    <!-- Layer 2: Three.js WebGL 3D Skull & Anatomical Hand Bones -->
+    <canvas id="glCanvas"></canvas>
+    <!-- Layer 3: Crisp 2D HUD, Face Axis & Corner Boxes -->
+    <canvas id="hudCanvas"></canvas>
 
-    <!-- Minimal Corner Telemetry HUD -->
+    <!-- Corner Telemetry Text Overlay -->
     <div class="hud-overlay" id="hudOverlay">
       <span class="corner tl"></span>
       <span class="corner tr"></span>
@@ -19,8 +32,9 @@
       <span class="corner br"></span>
 
       <div class="hud-tl">
-        <div class="hud-brand">XRAY_VISION_HUD</div>
+        <div class="hud-brand">XRAY_VISION_HUD · 3D</div>
         <div class="hud-sub" id="modelStatus">MODEL: STANDBY</div>
+        <div class="hud-sub" id="skullStatus">SKULL: LOADING…</div>
         <div class="hud-sub" id="statsLine">FPS: -- · FACE: 0 · HAND: 0</div>
       </div>
 
@@ -32,30 +46,73 @@
       </div>
     </div>
 
-    <!-- Start / Permission Overlay -->
+    <!-- Start Overlay -->
     <div class="start-overlay" id="startOverlay">
       <div class="start-card">
-        <div class="eyebrow">LIGHTWEIGHT AR · ~12 MB PRETRAINED</div>
-        <h1>X-Ray Vision HUD</h1>
+        <div class="eyebrow">THREE.JS 3D · MEDIAPIPE · ~25 MB TOTAL</div>
+        <h1>X-Ray Vision HUD 3D</h1>
         <p>
-          Real-time face mesh, head pose, and skeletal hand X-ray overlay running
-          <strong>100% in your browser</strong> with MediaPipe—no training, no dataset downloads, no API keys.
+          Real-time <strong>3D anatomical X-ray skull</strong> &amp; sculpted <strong>skeletal hand bones</strong>
+          with Fresnel glow shaders, locked to your face and hands in real time.
+          No training, no dataset downloads, no API keys.
         </p>
         <div class="start-actions">
           <button class="btn-solid" id="startWebcamBtn" type="button">Start Webcam</button>
           <button class="btn-outline" id="uploadMediaBtn" type="button">Upload Photo / Video</button>
         </div>
+        <div class="preview-skull-row">
+          <button class="btn-link" id="preview3dBtn" type="button">Preview 3D Skull Only (No Camera)</button>
+        </div>
         <input type="file" id="mediaInput" accept="image/*,video/*" hidden />
-        <span class="start-note" id="startNote">First launch loads ~12 MB MediaPipe Face &amp; Hand models (cached by browser).</span>
+        <span class="start-note" id="startNote">Loads MediaPipe (~12 MB) + 3D skull mesh (13 MB) — cached by browser.</span>
       </div>
     </div>
+
+    <!-- Compact Calibration & Theme Popover -->
+    <aside class="tune-drawer hidden" id="tuneDrawer">
+      <div class="tune-header">
+        <span>3D X-Ray Tuning</span>
+        <button class="close-btn" id="closeTuneBtn" type="button">✕</button>
+      </div>
+      <div class="tune-group">
+        <span class="tune-label">X-Ray Phosphor Color</span>
+        <div class="color-swatches">
+          <button class="swatch active" data-theme="rose" type="button">Rose</button>
+          <button class="swatch" data-theme="cyan" type="button">Cyan</button>
+          <button class="swatch" data-theme="white" type="button">White</button>
+          <button class="swatch" data-theme="green" type="button">Green</button>
+        </div>
+      </div>
+      <label class="tune-group">
+        <div class="tune-label">
+          <span>Glow Intensity</span>
+          <strong id="glowVal">1.35</strong>
+        </div>
+        <input type="range" id="glowSlider" min="0.5" max="2.5" step="0.05" value="1.35" />
+      </label>
+      <label class="tune-group">
+        <div class="tune-label">
+          <span>Skull Scale</span>
+          <strong id="skullScaleVal">1.15x</strong>
+        </div>
+        <input type="range" id="skullScaleSlider" min="0.7" max="1.7" step="0.05" value="1.15" />
+      </label>
+      <label class="tune-group">
+        <div class="tune-label">
+          <span>Skull Y Offset</span>
+          <strong id="skullYVal">0.08</strong>
+        </div>
+        <input type="range" id="skullYSlider" min="-0.4" max="0.4" step="0.02" value="0.08" />
+      </label>
+    </aside>
 
     <!-- Floating Bottom Control Bar -->
     <nav class="toolbar" id="toolbar" aria-label="X-Ray HUD Controls">
       <button class="tool-btn active" data-toggle="xray" type="button">Xray</button>
       <button class="tool-btn active" data-toggle="smoke" type="button">Smoke</button>
-      <button class="tool-btn active" data-toggle="face" type="button">Face</button>
+      <button class="tool-btn active" data-toggle="skull" type="button">Skull</button>
       <button class="tool-btn active" data-toggle="mesh" type="button">Mesh</button>
+      <button class="tool-btn active" data-toggle="face" type="button">Face</button>
       <button class="tool-btn active" data-toggle="box" type="button">Box</button>
       <button class="tool-btn active" data-toggle="hands" type="button">Hands</button>
       <button class="tool-btn active" data-toggle="bones" type="button">Bones</button>
@@ -64,6 +121,7 @@
       <button class="tool-btn active" data-toggle="hud" type="button">HUD</button>
       <button class="tool-btn active" data-toggle="flip" type="button">Flip</button>
       <span class="divider"></span>
+      <button class="tool-btn action" id="tuneBtn" type="button">Tune</button>
       <button class="tool-btn action" id="allOnBtn" type="button">ALL</button>
       <button class="tool-btn action" id="clearBtn" type="button">Clear</button>
       <button class="tool-btn action" id="switchSourceBtn" type="button">Media</button>
