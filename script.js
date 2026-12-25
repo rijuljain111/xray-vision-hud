@@ -1058,6 +1058,8 @@ function loop(now) {
     if (rect) updateHands3D(lastHandRes, rect, mirror, vw, vh);
     else handRigs.forEach((r) => { r.group.visible = false; });
 
+    renderer.setScissorTest(false);
+    renderer.clear(true, true, true);
     if (toggles.frame && frameBox.active) {
       const sx = Math.max(0, Math.round(frameBox.x));
       const sy = Math.max(0, Math.round(vh - (frameBox.y + frameBox.h)));
@@ -1065,8 +1067,6 @@ function loop(now) {
       const sh = Math.max(1, Math.round(frameBox.h));
       renderer.setScissorTest(true);
       renderer.setScissor(sx, sy, sw, sh);
-    } else {
-      renderer.setScissorTest(false);
     }
     renderer.render(scene, camera);
     renderer.setScissorTest(false);
