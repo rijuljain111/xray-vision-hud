@@ -59,12 +59,12 @@ const THEMES = {
 };
 
 const toggles = {
-  frame: false, // When ON, skeleton appears ONLY inside the 2-hand thumb+index rectangle!
+  frame: false,
   xray: true,
   smoke: true,
   skull: true,
-  body: true,   // Clavicles, spine, sternum, ribcage, humerus, radius/ulna
-  hands: true,  // Thick glowing 3D phalanges, metacarpals, carpals
+  body: true,
+  hands: true,
   mesh: true,
   face: true,
   box: true,
@@ -89,7 +89,7 @@ const HAND_CONNECTIONS = [
   [5, 9], [9, 13], [13, 17],
 ];
 
-const particles = Array.from({ length: 34 }, () => ({
+const particles = Array.from({ length: 28 }, () => ({
   x: Math.random(),
   y: Math.random(),
   r: 28 + Math.random() * 68,
@@ -112,14 +112,14 @@ const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
 camera.position.z = 500;
 
-function createXrayMaterial({ opacity = 0.9, power = 1.9, coreAlpha = 0.25, depthTest = true } = {}) {
+function createXrayMaterial({ opacity = 0.9, power = 1.9, coreAlpha = 0.25, depthTest = true, side = THREE.DoubleSide } = {}) {
   const theme = THEMES[activeThemeKey];
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     depthTest,
     blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
+    side,
     uniforms: {
       uColor: { value: theme.main.clone() },
       uRimColor: { value: theme.rim.clone() },
@@ -164,14 +164,12 @@ function createXrayMaterial({ opacity = 0.9, power = 1.9, coreAlpha = 0.25, dept
   });
 }
 
-// Skull uses depthTest true for crisp internal layering; bones use depthTest false so they NEVER disappear!
-const skullXrayMat = createXrayMaterial({ opacity: 0.92, power: 1.9, coreAlpha: 0.18, depthTest: true });
-const boneXrayMat = createXrayMaterial({ opacity: 0.96, power: 1.5, coreAlpha: 0.52, depthTest: false });
-boneXrayMat.side = THREE.FrontSide;
+const skullXrayMat = createXrayMaterial({ opacity: 0.92, power: 1.9, coreAlpha: 0.18, depthTest: true, side: THREE.DoubleSide });
+const boneXrayMat = createXrayMaterial({ opacity: 0.96, power: 1.5, coreAlpha: 0.52, depthTest: false, side: THREE.FrontSide });
 const boneCoreMat = new THREE.MeshBasicMaterial({
   color: 0xffffff,
   transparent: true,
-  opacity: 0.78,
+  opacity: 0.82,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
   depthTest: false,
@@ -197,7 +195,7 @@ new GLTFLoader().load(
     const raw = gltf.scene;
     const inner = new THREE.Group();
     inner.add(raw);
-    raw.rotation.set(0, 0, 0); // Verified upright Y-up +Z-forward!
+    raw.rotation.set(0, 0, 0);
 
     inner.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(inner);
@@ -225,8 +223,8 @@ new GLTFLoader().load(
   () => { els.skullStatus.textContent = "SKULL: FALLBACK MESH"; }
 );
 
-// 2. Bold Sculpted Anatomical Bone Geometry (much thicker & unmistakably visible!)
-function createBoneGeometry(shaftRadius = 0.16, knobRadius = 0.28) {
+// 2. Bold Sculpted Anatomical Bone Geometry
+function createBoneGeometry(shaftRadius = 0.16, knobRadius = 0.27) {
   const pts = [
     new THREE.Vector2(0.0, -0.52),
     new THREE.Vector2(knobRadius * 0.88, -0.47),
@@ -242,23 +240,20 @@ function createBoneGeometry(shaftRadius = 0.16, knobRadius = 0.28) {
 }
 
 const handBoneGeo = createBoneGeometry(0.16, 0.27);
-const handCoreGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.84, 6);
+const handCoreGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.84, 6);
 const jointGeo = new THREE.SphereGeometry(0.24, 8, 8);
-const armBoneGeo = createBoneGeometry(0.13, 0.23);
+const armBoneGeo = createBoneGeometry(0.14, 0.24);
 const vertebraGeo = new THREE.CylinderGeometry(0.45, 0.48, 0.55, 8);
-const ribGeo = new THREE.TorusGeometry(0.5, 0.045, 6, 16, Math.PI);
+const ribGeo = new THREE.TorusGeometry(0.5, 0.048, 6, 16, Math.PI);
 const UP_VEC = new THREE.Vector3(0, 1, 0);
 
-// Create Hand Rigs (bold X-ray shell + glowing white inner marrow core + rounded joints + carpal cluster)
 function createHandRig() {
   const group = new THREE.Group();
   group.visible = false;
 
   const bones = HAND_CONNECTIONS.map(() => {
     const holder = new THREE.Group();
-    const shell = new THREE.Mesh(handBoneGeo, boneXrayMat);
-    const core = new THREE.Mesh(handCoreGeo, boneCoreMat);
-    holder.add(shell, core);
+    holder.add(new THREE.Mesh(handBoneGeo, boneXrayMat), new THREE.Mesh(handCoreGeo, boneCoreMat));
     group.add(holder);
     return holder;
   });
@@ -269,7 +264,6 @@ function createHandRig() {
     return j;
   });
 
-  // 5 subtle carpal wrist bones at base of palm
   const carpals = Array.from({ length: 5 }, () => {
     const c = new THREE.Mesh(jointGeo, boneXrayMat);
     group.add(c);
@@ -281,7 +275,6 @@ function createHandRig() {
 }
 const handRigs = [createHandRig(), createHandRig()];
 
-// Create Full Upper-Body Skeleton Rig (Clavicles, Sternum, Spine, Ribcage, Humerus, Radius/Ulna)
 function createBodyRig() {
   const group = new THREE.Group();
   group.visible = false;
@@ -297,7 +290,6 @@ function createBodyRig() {
   const rightClavicle = makeLongBone();
   const leftHumerus = makeLongBone();
   const rightHumerus = makeLongBone();
-  // Double forearm bones (radius + ulna)!
   const leftRadius = makeLongBone();
   const leftUlna = makeLongBone();
   const rightRadius = makeLongBone();
@@ -310,14 +302,12 @@ function createBodyRig() {
     return v;
   });
 
-  // 7 curved 3D rib arches wrapping the chest
   const ribs = Array.from({ length: 7 }, () => {
     const r = new THREE.Mesh(ribGeo, boneXrayMat);
     group.add(r);
     return r;
   });
 
-  // Shoulder & elbow joint orbs
   const joints = Array.from({ length: 6 }, () => {
     const j = new THREE.Mesh(jointGeo, boneCoreMat);
     group.add(j);
@@ -336,7 +326,6 @@ function createBodyRig() {
 }
 const bodyRig = createBodyRig();
 
-// Helper to orient a long bone mesh between two 3D points
 const _vA = new THREE.Vector3();
 const _vB = new THREE.Vector3();
 const _vMid = new THREE.Vector3();
@@ -360,14 +349,16 @@ function placeBone(boneObj, a, b, thickness) {
   boneObj.scale.set(thickness, len, thickness);
 }
 
-// MediaPipe & Frame State
+// ---------- MEDIAPIPE STATE ----------
 let faceLandmarker = null;
 let handLandmarker = null;
 let poseLandmarker = null;
+let modelsInitializedMode = null;
 let mediaMode = "none";
 let staticImage = null;
 let webcamStream = null;
 let lastVideoTime = -1;
+let lastMpTimestamp = 0;
 let lastFaceRes = null;
 let lastHandRes = null;
 let lastPoseRes = null;
@@ -378,11 +369,10 @@ let mediaRecorder = null;
 let recordedChunks = [];
 let toastTimer = null;
 
-// Smoothed 2-hand rectangular X-ray Frame Window
 const frameBox = {
   active: false,
   x: 0, y: 0, w: 0, h: 0,
-  tx: 0, ty: 0, tw: 0, th: 0,
+  corners: [],
 };
 
 const recCanvas = document.createElement("canvas");
@@ -412,54 +402,83 @@ function resizeAll() {
   recCanvas.height = vh;
 }
 
+// Reliable sequential loader with automatic GPU -> CPU fallback per model!
+async function createLandmarkerWithFallback(factory, label, runningMode) {
+  els.modelStatus.textContent = `MODEL: LOADING ${label}…`;
+  try {
+    return await factory("GPU", runningMode);
+  } catch (gpuErr) {
+    console.warn(`${label} GPU delegate failed, falling back to CPU:`, gpuErr);
+    return await factory("CPU", runningMode);
+  }
+}
+
 async function initModels(runningMode = "VIDEO") {
-  if (faceLandmarker && handLandmarker && poseLandmarker) {
-    await Promise.all([
-      faceLandmarker.setOptions({ runningMode }),
-      handLandmarker.setOptions({ runningMode }),
-      poseLandmarker.setOptions({ runningMode }),
-    ]);
+  if (modelsInitializedMode === runningMode && faceLandmarker && handLandmarker && poseLandmarker) {
     return;
   }
 
-  els.modelStatus.textContent = "MODEL: LOADING FACE, HAND & POSE…";
-  els.startNote.textContent = "Loading MediaPipe Face + Hand + Full-Body Pose models…";
+  if (faceLandmarker && handLandmarker && poseLandmarker) {
+    await faceLandmarker.setOptions({ runningMode });
+    await handLandmarker.setOptions({ runningMode });
+    await poseLandmarker.setOptions({ runningMode });
+    modelsInitializedMode = runningMode;
+    els.modelStatus.textContent = "MODEL: READY (FACE + HAND + POSE)";
+    return;
+  }
 
+  els.startNote.textContent = "Loading MediaPipe Face, Hand & Pose models (one moment)…";
   const vision = await FilesetResolver.forVisionTasks(
     "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm"
   );
 
-  [faceLandmarker, handLandmarker, poseLandmarker] = await Promise.all([
-    FaceLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath:
-          "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-        delegate: "GPU",
-      },
-      outputFacialTransformationMatrixes: true,
-      runningMode,
-      numFaces: 1,
-    }),
-    HandLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath:
-          "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-        delegate: "GPU",
-      },
-      runningMode,
-      numHands: 2,
-    }),
-    PoseLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath:
-          "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-        delegate: "GPU",
-      },
-      runningMode,
-      numPoses: 1,
-    }),
-  ]);
+  faceLandmarker = await createLandmarkerWithFallback(
+    (delegate, mode) =>
+      FaceLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+          delegate,
+        },
+        outputFacialTransformationMatrixes: true,
+        runningMode: mode,
+        numFaces: 1,
+      }),
+    "FACE",
+    runningMode
+  );
 
+  handLandmarker = await createLandmarkerWithFallback(
+    (delegate, mode) =>
+      HandLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+          delegate,
+        },
+        runningMode: mode,
+        numHands: 2,
+      }),
+    "HANDS",
+    runningMode
+  );
+
+  poseLandmarker = await createLandmarkerWithFallback(
+    (delegate, mode) =>
+      PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+          delegate,
+        },
+        runningMode: mode,
+        numPoses: 1,
+      }),
+    "POSE",
+    runningMode
+  );
+
+  modelsInitializedMode = runningMode;
   els.modelStatus.textContent = "MODEL: READY (FACE + HAND + POSE)";
 }
 
@@ -488,6 +507,8 @@ async function startWebcam() {
     lastVideoTime = -1;
     els.startOverlay.classList.add("hidden");
   } catch (err) {
+    console.error("Webcam/Model start error:", err);
+    els.modelStatus.textContent = `ERROR: ${err.message}`;
     els.startNote.textContent = "Error: " + err.message;
   } finally {
     els.startWebcamBtn.disabled = false;
@@ -514,14 +535,16 @@ async function handleMediaFile(file) {
       img.onload = () => {
         staticImage = img;
         mediaMode = "image";
-        lastFaceRes = faceLandmarker.detect(img);
-        lastHandRes = handLandmarker.detect(img);
-        lastPoseRes = poseLandmarker.detect(img);
+        try { lastFaceRes = faceLandmarker.detect(img); } catch (e) { console.warn(e); }
+        try { lastHandRes = handLandmarker.detect(img); } catch (e) { console.warn(e); }
+        try { lastPoseRes = poseLandmarker.detect(img); } catch (e) { console.warn(e); }
         els.startOverlay.classList.add("hidden");
       };
       img.src = URL.createObjectURL(file);
     }
   } catch (err) {
+    console.error("Media error:", err);
+    els.modelStatus.textContent = `ERROR: ${err.message}`;
     els.startNote.textContent = "Error loading media: " + err.message;
   }
 }
@@ -538,7 +561,7 @@ function map2D(lm, rect, mirror) {
   return { x: rect.x + nx * rect.w, y: rect.y + lm.y * rect.h };
 }
 
-function map3D(lm, rect, mirror, vw, vh, depthScale = 240) {
+function map3D(lm, rect, mirror, vw, vh, depthScale = 220) {
   const p = map2D(lm, rect, mirror);
   return { x: p.x - vw / 2, y: vh / 2 - p.y, z: -(lm.z || 0) * depthScale };
 }
@@ -554,8 +577,8 @@ function computeBounds(pts) {
   return { minX, minY, maxX, maxY };
 }
 
-// Detect 2-hand thumb+index rectangular X-ray frame gesture!
-function updateFingerFrameBox(handRes, rect, mirror, vw, vh) {
+function updateFingerFrameBox(handRes, rect, mirror, vw, vh, now) {
+  frameBox.corners = [];
   if (!toggles.frame) {
     frameBox.active = false;
     els.frameStatus.textContent = "FRAME: OFF (FULL SKELETON)";
@@ -563,23 +586,37 @@ function updateFingerFrameBox(handRes, rect, mirror, vw, vh) {
     return;
   }
 
+  // Animated demo frame in preview3d so users can immediately preview Frame clipping!
+  if (mediaMode === "preview3d") {
+    const fw = Math.min(vw * 0.42, 420);
+    const fh = Math.min(vh * 0.46, 360);
+    frameBox.x = (vw - fw) * 0.5 + Math.sin(now * 0.0012) * Math.min(vw * 0.08, 70);
+    frameBox.y = (vh - fh) * 0.45 + Math.cos(now * 0.001) * Math.min(vh * 0.06, 40);
+    frameBox.w = fw;
+    frameBox.h = fh;
+    frameBox.active = true;
+    els.frameStatus.textContent = `FRAME: PREVIEW (${Math.round(fw)}×${Math.round(fh)})`;
+    els.gestureHint.classList.add("hidden");
+    return;
+  }
+
   const hands = handRes?.landmarks || [];
   if (hands.length >= 2) {
-    // Use thumb tip (4) + index tip (8) from both hands as the 4 rectangle corners
     const corners = [
       map2D(hands[0][4], rect, mirror),
       map2D(hands[0][8], rect, mirror),
       map2D(hands[1][4], rect, mirror),
       map2D(hands[1][8], rect, mirror),
     ];
+    frameBox.corners = corners;
     const b = computeBounds(corners);
-    const pad = 12;
-    const tx = Math.max(0, b.minX - pad);
-    const ty = Math.max(0, b.minY - pad);
-    const tw = Math.min(vw - tx, b.maxX - b.minX + pad * 2);
-    const th = Math.min(vh - ty, b.maxY - b.minY + pad * 2);
+    const pad = 16;
+    const tx = Math.max(0, Math.round(b.minX - pad));
+    const ty = Math.max(0, Math.round(b.minY - pad));
+    const tw = Math.min(vw - tx, Math.round(b.maxX - b.minX + pad * 2));
+    const th = Math.min(vh - ty, Math.round(b.maxY - b.minY + pad * 2));
 
-    if (tw > 40 && th > 40) {
+    if (tw > 36 && th > 36) {
       if (!frameBox.active) {
         frameBox.x = tx; frameBox.y = ty; frameBox.w = tw; frameBox.h = th;
       } else {
@@ -596,8 +633,8 @@ function updateFingerFrameBox(handRes, rect, mirror, vw, vh) {
   }
 
   frameBox.active = false;
-  els.frameStatus.textContent = "FRAME: WAITING (2 HANDS)";
-  if (mediaMode !== "none" && mediaMode !== "preview3d") {
+  els.frameStatus.textContent = "FRAME: WAITING (SHOW 2 HANDS)";
+  if (mediaMode !== "none") {
     els.gestureHint.classList.remove("hidden");
   }
 }
@@ -659,9 +696,9 @@ function updateSkull3D(faceRes, rect, mirror, vw, vh, now) {
   if (mediaMode === "preview3d" && skullLoaded) {
     const baseScale = Math.min(vw, vh) * 0.28;
     skullGroup.visible = toggles.skull;
-    skullGroup.position.set(0, baseScale * 0.92, 0);
+    skullGroup.position.set(0, baseScale * 0.78, 0);
     skullGroup.scale.setScalar(baseScale);
-    skullGroup.rotation.set(Math.sin(now * 0.0007) * 0.08, Math.sin(now * 0.0009) * 0.35, 0);
+    skullGroup.rotation.set(Math.sin(now * 0.0007) * 0.08, Math.sin(now * 0.0009) * 0.32, 0);
     const wire = skullGroup.getObjectByName("skullWire");
     if (wire) wire.visible = toggles.mesh;
     return;
@@ -714,10 +751,9 @@ function updateBody3D(poseRes, rect, mirror, vw, vh) {
     return;
   }
 
-  // No-camera preview: pose the full upper-body skeleton right beneath the 3D skull!
   if (mediaMode === "preview3d") {
     const s = Math.min(vw, vh) * 0.28;
-    const neck = { x: 0, y: s * 0.34, z: 0 };
+    const neck = { x: 0, y: s * 0.32, z: 0 };
     const ls = { x: -s * 0.92, y: s * 0.12, z: 0 };
     const rs = { x: s * 0.92, y: s * 0.12, z: 0 };
     const le = { x: -s * 1.15, y: -s * 0.62, z: 20 };
@@ -735,27 +771,33 @@ function updateBody3D(poseRes, rect, mirror, vw, vh) {
     return;
   }
 
-  // MediaPipe Pose indices: 11/12 shoulders, 13/14 elbows, 15/16 wrists, 23/24 hips
   const ls = map3D(lms[11], rect, mirror, vw, vh, 120);
   const rs = map3D(lms[12], rect, mirror, vw, vh, 120);
   const le = map3D(lms[13], rect, mirror, vw, vh, 120);
   const re = map3D(lms[14], rect, mirror, vw, vh, 120);
   const lw = map3D(lms[15], rect, mirror, vw, vh, 120);
   const rw = map3D(lms[16], rect, mirror, vw, vh, 120);
-  const lh = map3D(lms[23], rect, mirror, vw, vh, 120);
-  const rh = map3D(lms[24], rect, mirror, vw, vh, 120);
 
   const shoulderWidth = Math.max(80, Math.hypot(rs.x - ls.x, rs.y - ls.y));
-  const neck = {
-    x: (ls.x + rs.x) * 0.5,
-    y: (ls.y + rs.y) * 0.5 + shoulderWidth * 0.14,
-    z: (ls.z + rs.z) * 0.5,
-  };
-  const hipMid = {
-    x: (lh.x + rh.x) * 0.5,
-    y: (lh.y + rh.y) * 0.5,
-    z: (lh.z + rh.z) * 0.5,
-  };
+  const shMid = { x: (ls.x + rs.x) * 0.5, y: (ls.y + rs.y) * 0.5, z: (ls.z + rs.z) * 0.5 };
+  const neck = { x: shMid.x, y: shMid.y + shoulderWidth * 0.14, z: shMid.z };
+
+  // When seated at a laptop webcam, hips (23, 24) are often off-screen — fall back cleanly!
+  const hipsVisible =
+    (lms[23]?.visibility ?? 0) > 0.45 &&
+    (lms[24]?.visibility ?? 0) > 0.45 &&
+    lms[23].y < 0.98 &&
+    lms[24].y < 0.98;
+
+  let hipMid;
+  if (hipsVisible) {
+    const lh = map3D(lms[23], rect, mirror, vw, vh, 120);
+    const rh = map3D(lms[24], rect, mirror, vw, vh, 120);
+    hipMid = { x: (lh.x + rh.x) * 0.5, y: (lh.y + rh.y) * 0.5, z: (lh.z + rh.z) * 0.5 };
+  } else {
+    hipMid = { x: shMid.x, y: shMid.y - shoulderWidth * 1.15, z: shMid.z };
+  }
+
   renderSkeletonFromJoints(neck, ls, rs, le, re, lw, rw, hipMid, shoulderWidth);
 }
 
@@ -766,16 +808,12 @@ function renderSkeletonFromJoints(neck, ls, rs, le, re, lw, rw, hipMid, shoulder
   const sternumTop = { x: shMid.x, y: shMid.y - shoulderWidth * 0.04, z: shMid.z + 8 };
   const sternumBot = { x: shMid.x, y: shMid.y - shoulderWidth * 0.52, z: shMid.z + 10 };
 
-  // Clavicles (collarbones) & Sternum
   placeBone(bodyRig.leftClavicle, sternumTop, ls, boneT * 0.92);
   placeBone(bodyRig.rightClavicle, sternumTop, rs, boneT * 0.92);
   placeBone(bodyRig.sternum, sternumTop, sternumBot, boneT * 1.15);
-
-  // Upper arms (humerus)
   placeBone(bodyRig.leftHumerus, ls, le, boneT * 1.1);
   placeBone(bodyRig.rightHumerus, rs, re, boneT * 1.1);
 
-  // Double Forearm bones (radius + ulna)
   const makeDoubleForearm = (radObj, ulnObj, elbow, wrist) => {
     const dx = wrist.x - elbow.x;
     const dy = wrist.y - elbow.y;
@@ -795,7 +833,6 @@ function renderSkeletonFromJoints(neck, ls, rs, le, re, lw, rw, hipMid, shoulder
   makeDoubleForearm(bodyRig.leftRadius, bodyRig.leftUlna, le, lw);
   makeDoubleForearm(bodyRig.rightRadius, bodyRig.rightUlna, re, rw);
 
-  // Spine vertebrae stack (neck down through torso)
   bodyRig.vertebrae.forEach((vMesh, i) => {
     const t = i / (bodyRig.vertebrae.length - 1);
     vMesh.position.set(
@@ -807,7 +844,6 @@ function renderSkeletonFromJoints(neck, ls, rs, le, re, lw, rw, hipMid, shoulder
     vMesh.scale.set(vW, vW * 0.72, vW * 0.65);
   });
 
-  // Curved anatomical ribcage arches
   bodyRig.ribs.forEach((rib, i) => {
     const t = i / (bodyRig.ribs.length - 1);
     const yPos = shMid.y - shoulderWidth * (0.08 + t * 0.64);
@@ -817,7 +853,6 @@ function renderSkeletonFromJoints(neck, ls, rs, le, re, lw, rw, hipMid, shoulder
     rib.scale.set(ribW, ribW * 0.56, ribW * 0.72);
   });
 
-  // Shoulder & Elbow joints
   const jPts = [ls, rs, le, re, lw, rw];
   bodyRig.joints.forEach((j, i) => {
     j.position.set(jPts[i].x, jPts[i].y, jPts[i].z || 0);
@@ -838,7 +873,6 @@ function updateHands3D(handRes, rect, mirror, vw, vh) {
     const pts2d = lms.map((lm) => map2D(lm, rect, mirror));
     const bounds = computeBounds(pts2d);
     const handSpan = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY, 90);
-    // Way bolder anatomical bone thickness so every finger bone pops vividly!
     const boneT = Math.max(24, handSpan * 0.165) * boneThicknessMult;
 
     rig.joints.forEach((jMesh, jIdx) => {
@@ -853,7 +887,6 @@ function updateHands3D(handRes, rect, mirror, vw, vh) {
       placeBone(bHolder, pts3d[aIdx], pts3d[cIdx], boneT * 0.62);
     });
 
-    // Carpal wrist bone cluster fanned between wrist (0) and metacarpal bases
     const wPt = pts3d[0];
     const baseIndices = [1, 5, 9, 13, 17];
     rig.carpals.forEach((cMesh, cIdx) => {
@@ -913,21 +946,27 @@ function drawFaceHud2D(faceRes, rect, mirror) {
 
 function drawFrameWindowHUD(now) {
   if (!frameBox.active) return;
-  const { x, y, w, h } = frameBox;
+  const { x, y, w, h, corners } = frameBox;
   const themeHex = THEMES[activeThemeKey].hud;
 
   hudCtx.save();
-  // Crisp outer glowing frame border
   hudCtx.strokeStyle = themeHex;
   hudCtx.lineWidth = 2;
   hudCtx.shadowColor = themeHex;
   hudCtx.shadowBlur = 16;
   hudCtx.strokeRect(x, y, w, h);
 
-  // Subtle vertical X-ray scanline sweeping inside the framed rectangle
   const scanY = y + ((now * 0.14) % Math.max(10, h));
-  hudCtx.fillStyle = "rgba(255,255,255,0.18)";
+  hudCtx.fillStyle = "rgba(255,255,255,0.22)";
   hudCtx.fillRect(x, scanY, w, 2);
+
+  // Highlight the 4 finger-tip pinch markers
+  hudCtx.fillStyle = "#ffffff";
+  corners.forEach((pt) => {
+    hudCtx.beginPath();
+    hudCtx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+    hudCtx.fill();
+  });
 
   hudCtx.shadowBlur = 0;
   hudCtx.font = "11px 'Courier New', monospace";
@@ -938,6 +977,8 @@ function drawFrameWindowHUD(now) {
 }
 
 function loop(now) {
+  requestAnimationFrame(loop);
+
   frameCount++;
   if (now - lastFpsTick >= 500) {
     currentFps = Math.round((frameCount * 1000) / (now - lastFpsTick));
@@ -961,23 +1002,30 @@ function loop(now) {
   if (mediaMode === "image" && staticImage) {
     rect = getCoverRect(staticImage.width, staticImage.height, vw, vh);
     sourceEl = staticImage;
-  } else if ((mediaMode === "webcam" || mediaMode === "video") && video.videoWidth > 0) {
-    if (video.currentTime !== lastVideoTime && faceLandmarker && handLandmarker && poseLandmarker) {
+  } else if ((mediaMode === "webcam" || mediaMode === "video") && video.readyState >= 2 && video.videoWidth > 0) {
+    if (video.currentTime !== lastVideoTime) {
       lastVideoTime = video.currentTime;
-      lastFaceRes = faceLandmarker.detectForVideo(video, now);
-      lastHandRes = handLandmarker.detectForVideo(video, now);
-      lastPoseRes = poseLandmarker.detectForVideo(video, now);
+      const ts = Math.max(lastMpTimestamp + 1, Math.round(now));
+      lastMpTimestamp = ts;
+
+      if (faceLandmarker) {
+        try { lastFaceRes = faceLandmarker.detectForVideo(video, ts); } catch (e) { console.warn("Face detect:", e); }
+      }
+      if (handLandmarker) {
+        try { lastHandRes = handLandmarker.detectForVideo(video, ts); } catch (e) { console.warn("Hand detect:", e); }
+      }
+      if (poseLandmarker) {
+        try { lastPoseRes = poseLandmarker.detectForVideo(video, ts); } catch (e) { console.warn("Pose detect:", e); }
+      }
     }
     rect = getCoverRect(video.videoWidth, video.videoHeight, vw, vh);
     sourceEl = video;
   }
 
-  if (rect) updateFingerFrameBox(lastHandRes, rect, mirror, vw, vh);
+  updateFingerFrameBox(lastHandRes, rect || { x: 0, y: 0, w: vw, h: vh }, mirror, vw, vh, now);
 
-  // Layer 1: Background video (Frame Mode keeps outside NORMAL & inside X-RAY!)
   if (sourceEl && rect) {
     if (toggles.frame) {
-      // Draw crisp normal camera everywhere outside the box
       drawVideoToBg(sourceEl, rect, mirror, vw, "none");
       if (frameBox.active) {
         bgCtx.save();
@@ -997,7 +1045,6 @@ function loop(now) {
     drawSmoke(vw, vh);
   }
 
-  // Layer 2: Three.js 3D Skull, Spine, Ribcage, Clavicles, Arms & Hand Bones
   const shouldHideSkeletonForFrame = toggles.frame && !frameBox.active && mediaMode !== "preview3d";
   if (shouldHideSkeletonForFrame) {
     skullGroup.visible = false;
@@ -1012,9 +1059,12 @@ function loop(now) {
     else handRigs.forEach((r) => { r.group.visible = false; });
 
     if (toggles.frame && frameBox.active) {
+      const sx = Math.max(0, Math.round(frameBox.x));
+      const sy = Math.max(0, Math.round(vh - (frameBox.y + frameBox.h)));
+      const sw = Math.max(1, Math.round(frameBox.w));
+      const sh = Math.max(1, Math.round(frameBox.h));
       renderer.setScissorTest(true);
-      // WebGL scissor origin is bottom-left!
-      renderer.setScissor(frameBox.x, vh - (frameBox.y + frameBox.h), frameBox.w, frameBox.h);
+      renderer.setScissor(sx, sy, sw, sh);
     } else {
       renderer.setScissorTest(false);
     }
@@ -1022,13 +1072,11 @@ function loop(now) {
     renderer.setScissorTest(false);
   }
 
-  // Layer 3: Crisp 2D HUD overlays
   if (rect && (!toggles.frame || frameBox.active)) {
     drawFaceHud2D(lastFaceRes, rect, mirror);
   }
   drawFrameWindowHUD(now);
 
-  // Composite all 3 layers during active REC recording
   if (mediaRecorder && mediaRecorder.state === "recording") {
     recCtx.clearRect(0, 0, vw, vh);
     recCtx.drawImage(bgCanvas, 0, 0, vw, vh);
@@ -1043,8 +1091,6 @@ function loop(now) {
   els.poseBox.classList.toggle("hidden", !toggles.pose);
   els.statsLine.classList.toggle("hidden", !toggles.stats);
   els.statsLine.textContent = `FPS: ${currentFps} · FACE: ${faceCount} · HAND: ${handCount} · POSE: ${poseCount}`;
-
-  requestAnimationFrame(loop);
 }
 
 function applyTheme(themeKey) {
